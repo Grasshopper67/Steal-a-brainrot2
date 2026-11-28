@@ -99,8 +99,8 @@ for(let i=0;i<5;i++){let d=creatureDefs[(i+1)%creatureDefs.length];addToPlot(d,r
 function spawnBelt(){beltCreatures.forEach(c=>conveyor.remove(c));beltCreatures.length=0;for(let i=0;i<4;i++){let d=creatureDefs[(Math.floor(Math.random()*4)+Math.floor(Math.random()*2))%creatureDefs.length];let c=createCreature(d,conveyor,-2.7+i*1.8,0);c.position.y=1.3;beltCreatures.push(c)}}
 spawnBelt();setInterval(spawnBelt,18000);
 const player=new THREE.Group();scene.add(player);player.position.set(-12,0,8);
-const skin=mat(0xffc79e),shirt=mat(0x3f7ce0),pants=mat(0x27364f),hair=mat(0x473225);
-box(player,0,1.05,0,.8,.85,.42,shirt);box(player,0,1.85,0,.66,.68,.62,skin);box(player,0,2.2,-.04,.7,.2,.68,hair);box(player,-.36,1.05,0,.15,.6,.45,shirt);box(player,.36,1.05,0,.15,.6,.45,shirt);box(player,-.22,.38,0,.27,.75,.3,pants);box(player,.22,.38,0,.27,.75,.3,pants);box(player,-.22,.06,.08,.32,.15,.48,dark);box(player,.22,.06,.08,.32,.15,.48,dark);sphere(player,-.14,1.9,.32,.045,black);sphere(player,.14,1.9,.32,.045,black);
+const skin=mat(0xffc79e),shirt=mat(0x3f7ce0),pants=mat(0x27364f),hair=mat(0x473225),playerEyes=mat(0x18202a,.2);
+box(player,0,1.05,0,.8,.85,.42,shirt);box(player,0,1.85,0,.66,.68,.62,skin);box(player,0,2.2,-.04,.7,.2,.68,hair);box(player,-.36,1.05,0,.15,.6,.45,shirt);box(player,.36,1.05,0,.15,.6,.45,shirt);box(player,-.22,.38,0,.27,.75,.3,pants);box(player,.22,.38,0,.27,.75,.3,pants);box(player,-.22,.06,.08,.32,.15,.48,dark);box(player,.22,.06,.08,.32,.15,.48,dark);sphere(player,-.14,1.9,.32,.045,playerEyes);sphere(player,.14,1.9,.32,.045,playerEyes);
 const body=player.children;
 const clock=new THREE.Clock();
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2200)}
