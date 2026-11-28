@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brainrot Boulevard 3D</title>
+<style>
+  :root{--glass:rgba(13,18,31,.78);--line:rgba(255,255,255,.15);--mint:#7cffc4;--gold:#ffd66e}
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8cc9e9;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Arial;color:#fff}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  .panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 35px #07101d55;border-radius:16px}
+  #top{position:absolute;left:18px;top:16px;display:flex;gap:10px;align-items:center}
+  .stat{padding:10px 14px;min-width:118px}
+  .stat small{display:block;color:#b9c7d9;font-size:10px;letter-spacing:1.4px;font-weight:800}
+  .stat strong{font-size:20px;font-weight:900}
+  #brand{position:absolute;top:17px;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 3px 12px #0008}
+  #brand b{font-size:21px;letter-spacing:2px;font-weight:1000}
+  #brand small{display:block;color:#e6f5ff;font-size:10px;letter-spacing:3px}
+  #right{position:absolute;right:18px;top:16px;padding:12px 15px;max-width:205px;font-size:12px;line-height:1.55;color:#d9e6f5}
+  #right b{color:var(--mint)}
+  #bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:9px;align-items:center}
+  #prompt{padding:12px 18px;font-weight:800;font-size:13px;min-width:240px;text-align:center;display:none}
+  #hint{position:absolute;bottom:18px;left:18px;padding:11px 14px;color:#d4dfec;font-size:11px;line-height:1.7}
+  kbd{background:#ffffff20;border:1px solid #ffffff35;border-radius:5px;padding:2px 6px;color:#fff;font-weight:900}
+  #toast{position:absolute;top:92px;left:50%;transform:translateX(-50%);padding:11px 18px;opacity:0;transition:opacity .2s,top .2s;font-weight:800;font-size:13px}
+  #toast.show{opacity:1;top:104px}
+  #shop{position:absolute;right:18px;bottom:18px;width:230px;padding:14px;pointer-events:auto}
+  #shop h3{margin:0 0 8px;font-size:12px;letter-spacing:1.5px;color:#c9d7e8}
+  #shop .item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff18;font-size:12px}
+  #shop button{background:linear-gradient(135deg,#73ffc2,#36c88e);border:0;color:#08251b;font-weight:1000;border-radius:8px;padding:5px 9px;cursor:pointer}
+  #shop button:disabled{opacity:.35;cursor:not-allowed}
+  #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(130deg,#071322cc,#101b2dcc);z-index:5}
+  #start .card{width:min(520px,calc(100% - 32px));padding:30px;text-align:center}
+  #start h1{font-size:clamp(28px,6vw,48px);line-height:1;margin:5px 0 10px;letter-spacing:-2px}
+  #start p{color:#c4d2e2;line-height:1.6;font-size:14px}
+  #start button{margin-top:12px;padding:14px 26px;border:0;border-radius:10px;background:linear-gradient(135deg,#86ffd0,#42d99d);font-weight:1000;font-size:15px;cursor:pointer;color:#09271d}
+  #crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);opacity:.65}
+  #mobile{display:none;position:fixed;bottom:20px;left:20px;pointer-events:auto}
+  @media(max-width:700px){#right,#hint{display:none}#brand{top:80px}#shop{right:10px;bottom:10px;width:190px}#top{left:10px;top:10px}.stat{min-width:90px;padding:8px}#bottom{bottom:180px}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="top">
+    <div class="panel stat"><small>YOUR CASH</small><strong id="cash">$250</strong></div>
+    <div class="panel stat"><small>INCOME / SEC</small><strong id="income">$0</strong></div>
+  </div>
+  <div id="brand"><b>BRAINROT BOULEVARD</b><small>COLLECT • EARN • RAID</small></div>
+  <div id="right" class="panel"><b>HOW TO PLAY</b><br><kbd>W A S D</kbd> Move<br><kbd>MOUSE</kbd> Look around<br><kbd>E</kbd> Buy / collect / steal<br><kbd>SHIFT</kbd> Sprint<br><br>Build your collection, earn cash, and sneak into rival plots to grab a creature.</div>
+  <div id="hint" class="panel">Walk up to a creature and press <kbd>E</kbd>.<br>Buy from the center conveyor or raid a rival plot.</div>
+  <div id="bottom"><div id="prompt" class="panel"></div></div>
+  <div id="toast" class="panel"></div>
+  <div id="crosshair"></div>
+  <div id="shop" class="panel"><h3>QUICK BUY · CONVEYOR</h3><div id="shopitems"></div></div>
+</div>
+<div id="start"><div class="card panel"><div style="font-size:42px">🧠</div><h1>BRAINROT<br>BOULEVARD</h1><p>A goofy 3D collector tycoon. Buy strange little legends, fill your plot, stack passive income, and try to steal from the rival collectors. Your progress saves in this browser.</p><p style="font-size:11px">Best played on desktop with a keyboard and mouse.</p><button id="play">ENTER THE BOULEVARD</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+let cash=250, owned=[], income=0, locked=false, yaw=0, pitch=-.18, keys={}, nearest=null, toastTimer;
+const saved=(()=>{try{return JSON.parse(localStorage.getItem('bb3-save')||'null')}catch{return null}})();
+if(saved){cash=Math.max(0,saved.cash||250);owned=Array.isArray(saved.owned)?saved.owned:[];}
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8ec9e8); scene.fog=new THREE.Fog(0x8ec9e8,42,115);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,250);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf8ff,0x63734b,2.0));
+const sun=new THREE.DirectionalLight(0xfff0d5,3.0);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const grass=mat(0x65a85e),pathmat=mat(0xaaa99c),white=mat(0xf4f1e7),dark=mat(0x202a39),gold=mat(0xffd25e,.35,.25);
+function box(parent,x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cyl(parent,x,y,z,r1,r2,h,m,seg=16){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+function sphere(parent,x,y,z,r,m,seg=18){const o=new THREE.Mesh(new THREE.SphereGeometry(r,seg,12),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+function label(text, color='#fff'){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='rgba(7,14,25,.78)';ctx.beginPath();ctx.roundRect(8,8,496,112,22);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle=color;ctx.font='900 42px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,65);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sp.scale.set(3.8,.95,1);return sp}
+function ground(){box(scene,0,-.45,0,120,.8,120,grass);box(scene,0,-.02,0,10,.08,120,pathmat);box(scene,0,-.01,0,120,.06,10,pathmat);for(let i=-50;i<=50;i+=10){box(scene,i,.02,0,.12,.03,120,mat(0x8b8d80));box(scene,0,.02,i,120,.03,.12,mat(0x8b8d80));}}
+ground();
+// distant stylized town and trees
+for(let i=0;i<34;i++){let x=(Math.random()-.5)*100,z=(Math.random()-.5)*100;if(Math.abs(x)<17&&Math.abs(z)<17)continue;let h=3+Math.random()*9;box(scene,x,h/2-0.2,z,3+Math.random()*3,h,3+Math.random()*3,mat([0x8ba4b6,0xc5b4a1,0x9bb2a0,0xb8a0a8][i%4]));}
+for(let i=0;i<48;i++){let x=(Math.random()-.5)*100,z=(Math.random()-.5)*100;if(Math.abs(x)<14&&Math.abs(z)<14)continue;let trunk=mat(0x70513a),leaf=mat([0x2f7448,0x3d8550,0x558e4c][i%3]);cyl(scene,x,.8,z,.18,.25,1.6,trunk,8);sphere(scene,x,2,z,.95,leaf,12);}
+function makePlot(x,z,owner=false){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,0,.12,0,12,.24,12,mat(owner?0x9cbd9b:0x9aa9b9));for(let a of [-5.8,5.8]){box(g,a,.65,0,.25,1.3,12,white);box(g,0,.65,a,12,1.3,.25,white)}box(g,0,.22,0,11.3,.1,11.3,mat(0x4c704c));box(g,0,1.4,-5.7,12,2.8,.35,mat(owner?0x2b7e61:0x425d7a));const sign=label(owner?'YOUR PLOT':'RIVAL PLOT',owner?'#7cffc4':'#ffcf75');sign.position.set(0,3.3,-5.7);g.add(sign);return g}
+const playerPlot=makePlot(-20,0,true), rivalPlot=makePlot(20,0,false);
+const conveyor=new THREE.Group();conveyor.position.set(0,0,-1);scene.add(conveyor);box(conveyor,0,.65,0,8,1.1,3,mat(0x303b4c,.45));box(conveyor,0,1.22,0,7.7,.12,2.7,mat(0x687b87,.35,.2));for(let x=-3.3;x<=3.3;x+=.65)cyl(conveyor,x,.38,0,.12,.12,.15,mat(0x171e2b),12).rotation.z=Math.PI/2;
+const creatureDefs=[
+{name:'Bananito',price:75,rate:3,rarity:'COMMON',color:0xffd84d,type:0},
+{name:'Mochi Mantis',price:160,rate:8,rarity:'UNCOMMON',color:0x7de68a,type:1},
+{name:'Sir Waddles',price:350,rate:18,rarity:'RARE',color:0x8ed7ff,type:2},
+{name:'Giga Toast',price:700,rate:42,rarity:'EPIC',color:0xffa66b,type:3},
+{name:'Cosmic Noodle',price:1500,rate:95,rarity:'LEGENDARY',color:0xc49aff,type:4},
+{name:'Turbo Toad',price:3000,rate:210,rarity:'MYTHIC',color:0xff76a8,type:5}
+];
+function createCreature(def, parent, x=0,z=0){const g=new THREE.Group();g.position.set(x,1.1,z);parent.add(g);const c=mat(def.color,.48), cream=mat(0xffe8bd), black=mat(0x18202a,.2), shine=mat(0xffffff,.18);
+ if(def.type===0){sphere(g,0,0,0,.65,c);cyl(g,0,.65,0,.24,.34,.85,c);sphere(g,-.17,1.15,.03,.12,black);sphere(g,.17,1.15,.03,.12,black);sphere(g,-.2,1.2,.12,.045,shine);sphere(g,.14,1.2,.12,.045,shine);box(g,0,-.58,0,.25,.28,.28,cream);}
+ else if(def.type===1){sphere(g,0,0,0,.56,c);for(let s of [-1,1]){cyl(g,s*.42,.7,0,.07,.07,.75,c);sphere(g,s*.42,1.1,0,.16,c);sphere(g,s*.42,1.1,.12,.07,black);box(g,s*.55,-.48,0,.16,.55,.16,c)}}
+ else if(def.type===2){sphere(g,0,0,0,.63,c);sphere(g,0,.5,.04,.4,cream);for(let s of [-1,1]){cyl(g,s*.25,.95,0,.12,.12,.55,cream);sphere(g,s*.25,1.25,.04,.16,white);sphere(g,s*.25,1.25,.17,.07,black);box(g,s*.36,-.55,0,.2,.35,.22,c)}}
+ else if(def.type===3){box(g,0,0,0,1.15,.9,.7,c);for(let s of [-1,1]){sphere(g,s*.25,.16,.38,.1,black);box(g,s*.25,-.58,0,.18,.38,.2,cream)};box(g,0,.48,0,1.12,.13,.68,cream)}
+ else if(def.type===4){for(let i=0;i<4;i++){let a=i*Math.PI/2;sphere(g,Math.cos(a)*.3,Math.sin(a)*.28,0,.36,c)}sphere(g,0,0,.25,.24,cream);sphere(g,-.09,.05,.45,.05,black);sphere(g,.09,.05,.45,.05,black)}
+ else {sphere(g,0,0,0,.7,c);for(let s of [-1,1]){sphere(g,s*.43,.43,.05,.27,c);sphere(g,s*.43,.45,.27,.12,black);box(g,s*.38,-.55,0,.22,.42,.24,c)}}
+ const tag=label(def.name,def.rarity==='MYTHIC'?'#ff82b7':def.rarity==='LEGENDARY'?'#d7aaff':'#fff');tag.position.set(0,2.0,0);g.add(tag);g.userData={def,phase:Math.random()*6,baseY:1.1};return g;}
+const myCreatures=[],rivals=[],beltCreatures=[];
+function addToPlot(def,plot,arr,index){let slot=index%8;let x=-3.8+(slot%4)*2.5,z=-2.6+Math.floor(slot/4)*4.8;let cr=createCreature(def,plot,x,z);arr.push(cr);return cr}
+owned.forEach((name,i)=>{let d=creatureDefs.find(x=>x.name===name);if(d)addToPlot(d,playerPlot,myCreatures,i)});
+for(let i=0;i<5;i++){let d=creatureDefs[(i+1)%creatureDefs.length];addToPlot(d,rivalPlot,rivals,i)}
+function spawnBelt(){beltCreatures.forEach(c=>conveyor.remove(c));beltCreatures.length=0;for(let i=0;i<4;i++){let d=creatureDefs[(Math.floor(Math.random()*4)+Math.floor(Math.random()*2))%creatureDefs.length];let c=createCreature(d,conveyor,-2.7+i*1.8,0);c.position.y=1.3;beltCreatures.push(c)}}
+spawnBelt();setInterval(spawnBelt,18000);
+const player=new THREE.Group();scene.add(player);player.position.set(-12,0,8);
+const skin=mat(0xffc79e),shirt=mat(0x3f7ce0),pants=mat(0x27364f),hair=mat(0x473225);
+box(player,0,1.05,0,.8,.85,.42,shirt);box(player,0,1.85,0,.66,.68,.62,skin);box(player,0,2.2,-.04,.7,.2,.68,hair);box(player,-.36,1.05,0,.15,.6,.45,shirt);box(player,.36,1.05,0,.15,.6,.45,shirt);box(player,-.22,.38,0,.27,.75,.3,pants);box(player,.22,.38,0,.27,.75,.3,pants);box(player,-.22,.06,.08,.32,.15,.48,dark);box(player,.22,.06,.08,.32,.15,.48,dark);sphere(player,-.14,1.9,.32,.045,black);sphere(player,.14,1.9,.32,.045,black);
+const body=player.children;
+const clock=new THREE.Clock();
+function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2200)}
+function save(){localStorage.setItem('bb3-save',JSON.stringify({cash,owned}))}
+function updateStats(){income=myCreatures.reduce((a,c)=>a+c.userData.def.rate,0);$('cash').textContent='$'+Math.floor(cash).toLocaleString();$('income').textContent='$'+income.toLocaleString();$('shopitems').innerHTML=creatureDefs.slice(0,4).map(d=>`<div class="item"><span>${d.name}<br><small style="color:#9eafc3">$${d.price} · +$${d.rate}/s</small></span><button data-buy="${d.name}" ${cash<d.price?'disabled':''}>BUY</button></div>`).join('');$('shopitems').querySelectorAll('button').forEach(b=>b.onclick=()=>buy(creatureDefs.find(d=>d.name===b.dataset.buy)));}
+function buy(d){if(!d||cash<d.price){toast('Not enough cash!');return}if(myCreatures.length>=8){toast('Your plot is full!');return}cash-=d.price;owned.push(d.name);addToPlot(d,playerPlot,myCreatures,myCreatures.length-1);updateStats();save();toast(`${d.name} joined your plot!`)}
+function steal(c){if(myCreatures.length>=8){toast('Your plot is full!');return}let idx=rivals.indexOf(c);if(idx<0)return;let d=c.userData.def;rivalPlot.remove(c);rivals.splice(idx,1);addToPlot(d,playerPlot,myCreatures,myCreatures.length);owned.push(d.name);updateStats();save();toast(`You snagged ${d.name}! Get outta there!`)}
+function closest(){let best=null,dist=3.2;const candidates=[...beltCreatures.map(c=>({c,kind:'buy'})),...rivals.map(c=>({c,kind:'steal'}))];for(const o of candidates){let p=o.c.getWorldPosition(new THREE.Vector3());let d=p.distanceTo(player.position);if(d<dist){dist=d;best=o}}return best}
+function interact(){let n=nearest;if(!n)return;if(n.kind==='buy')buy(n.c.userData.def);else steal(n.c)}
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});window.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(!$('start').style.display||$('start').style.display==='none'){renderer.domElement.requestPointerLock?.()}});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=Math.max(-.55,Math.min(.28,pitch-e.movementY*.0015))}});
+$('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock?.();toast('Welcome! Your plot is on the west side.')};
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);let moving=f||s;let speed=keys.ShiftLeft||keys.ShiftRight?10:6;
+ let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let move=forward.multiplyScalar(f).add(right.multiplyScalar(s));if(move.length()>0){move.normalize().multiplyScalar(speed*dt);player.position.add(move);player.rotation.y=Math.atan2(move.x,move.z);body[1].rotation.x=Math.sin(t*11)*.05;body[4].rotation.x=Math.sin(t*11)*.35;body[5].rotation.x=-Math.sin(t*11)*.35}else{body[1].rotation.x=0;body[4].rotation.x=0;body[5].rotation.x=0}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);
+ const target=new THREE.Vector3(player.position.x,1.5,player.position.z);const camDist=7.5;camera.position.set(player.position.x+Math.sin(yaw)*camDist,player.position.y+4.0+pitch*4,player.position.z+Math.cos(yaw)*camDist);camera.lookAt(target);
+ [...myCreatures,...rivals,...beltCreatures].forEach(c=>{c.position.y=c.userData.baseY+Math.sin(t*2.2+c.userData.phase)*.07;c.rotation.y=Math.sin(t*.8+c.userData.phase)*.16;});
+ nearest=closest();if(nearest){let d=nearest.c.userData.def;$('prompt').style.display='block';$('prompt').innerHTML=`<span style="color:${nearest.kind==='steal'?'#ffbd78':'#7cffc4'}">[E]</span> ${nearest.kind==='steal'?'STEAL':'BUY'} ${d.name} · $${d.price}`;}else{$('prompt').style.display='none'}
+ cash+=income*dt; if(Math.floor(t*2)!==Math.floor((t-dt)*2)){updateStats();save()}
+ renderer.render(scene,camera);
+}
+updateStats();animate();
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+</script>
+</body></html>
